@@ -48,3 +48,36 @@
   color: var(--vermilion);
   font-size: 13px;
 }
+.today__notice {
+  margin: 10px 0 14px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--light-sage);
+  border: 1px solid var(--line);
+  color: var(--dark-sage);
+  font-size: 12px;
+}
+.today__date-filter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--light-sage);
+  color: var(--dark-sage);
+  font-size: 12px;
+}
+.today__date-filter button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  background: var(--card);
+  color: var(--sage);
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+}

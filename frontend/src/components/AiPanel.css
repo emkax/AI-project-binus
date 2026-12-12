@@ -1,10 +1,33 @@
-.ai { position: relative; background: var(--off-white); border: 1px solid var(--line); border-radius: 10px; }
+.ai { position: relative; background: var(--off-white); border: 1px solid var(--line); border-radius: 10px; transition: border-color .15s, background .15s; }
+.ai.is-dragging { border-color: var(--sage); background: var(--light-sage); }
 .ai textarea {
-  width: 100%; height: 150px; resize: none; padding: 12px 12px 44px; border: 0; background: none;
-  font: inherit; font-size: 11px; line-height: 1.5; color: var(--dark-sage); outline: none;
+  width: 100%; height: 132px; resize: none; padding: 12px 12px 8px; border: 0; background: none;
+  font: inherit; font-size: 11px; line-height: 1.5; color: var(--dark-sage); outline: none; display: block;
 }
 .ai textarea::placeholder { color: var(--muted); }
-.ai__actions { position: absolute; left: 12px; right: 12px; bottom: 10px; display: flex; justify-content: space-between; }
-.ai__actions button { width: 28px; height: 28px; border: 0; border-radius: 50%; display: grid; place-items: center; }
+.ai__links {
+  display: flex; align-items: center; gap: 6px; margin: 0 12px 8px; padding: 5px 8px;
+  border-radius: 7px; background: var(--light-sage); color: var(--sage); font-size: 11px; font-weight: 500;
+}
+.ai__files { list-style: none; display: flex; flex-direction: column; gap: 5px; margin: 0 12px 8px; padding: 0; }
+.ai__file {
+  display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 7px;
+  background: var(--card); border: 1px solid var(--line); font-size: 11px; color: var(--dark-sage);
+}
+.ai__file-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai__file-size { color: var(--muted); font-size: 10px; }
+.ai__file-remove {
+  border: 0; background: none; color: var(--muted); padding: 2px; display: grid; place-items: center;
+  cursor: pointer; border-radius: 4px;
+}
+.ai__file-remove:hover { color: var(--vermilion); background: rgba(217, 107, 67, 0.1); }
+.ai__hint { margin: 0 12px 8px; font-size: 11px; color: var(--vermilion); }
+.ai__actions { display: flex; justify-content: space-between; align-items: center; padding: 0 12px 10px; }
+.ai__left-actions { display: flex; gap: 6px; }
+.ai__actions button {
+  width: 28px; height: 28px; border: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+}
+.ai__actions button:disabled { opacity: 0.5; cursor: default; }
+.ai__attach,
 .ai__mic { background: var(--light-sage); color: var(--sage); }
 .ai__send { background: var(--sage); color: #fff; }

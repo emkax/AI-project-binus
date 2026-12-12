@@ -4,7 +4,6 @@ import Signup from './pages/Signup';
 import ForgotPassword from './pages/ForgotPassword';
 import Today from './pages/Today';
 import Focus from './pages/Focus';
-import Subscriptions from './pages/Subscriptions';
 import Garden from './pages/Garden';
 import GardenPlant from './pages/GardenPlant';
 import RequireAuth from './components/RequireAuth';
@@ -19,7 +18,6 @@ export default function App() {
       <Route path="/focus/:id" element={<RequireAuth><Focus /></RequireAuth>} />
       <Route path="/garden" element={<RequireAuth><Garden /></RequireAuth>} />
       <Route path="/garden/:plantKey" element={<RequireAuth><GardenPlant /></RequireAuth>} />
-      <Route path="/subscriptions" element={<RequireAuth><Subscriptions /></RequireAuth>} />
     </Routes>
   );
 }

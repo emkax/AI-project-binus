@@ -8,7 +8,6 @@ import './Header.css';
 const links = [
   { to: '/', label: 'Today', end: true },
   { to: '/garden', label: 'My garden' },
-  { to: '/subscriptions', label: 'Subscriptions' },
 ];
 
 export default function Header({ locked = false }) {

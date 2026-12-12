@@ -1,9 +1,11 @@
 import { getAiProvider } from '../../ai';
+import type { AiInlineAttachment } from '../../ai/ai-provider';
 import { extractJsonObject, truncate } from '../../ai/json';
 import {
   buildBrainDumpRepairPrompt,
   buildBrainDumpSystemPrompt,
   buildBrainDumpUserPrompt,
+  type BrainDumpPromptExtras,
 } from '../../ai/prompts/brain-dump.prompt';
 import {
   aiBrainDumpSchema,
@@ -16,7 +18,9 @@ import { prisma } from '../../lib/prisma';
 import { parseDeadline, resolveTimeZone } from '../../lib/time';
 import { taskInclude, toTaskDto } from '../tasks/task.dto';
 import { priorityLevelFromScore } from '../tasks/task.priority';
+import type { ParsedBrainDumpFile } from './brain-dump.controller';
 import type { BrainDumpInput } from './brain-dump.schema';
+import { extractUrlsFromText, fetchLinksContent } from './link-fetcher';
 
 interface ParsedAiResponse {
   success: true;
@@ -26,6 +30,11 @@ interface ParsedAiResponse {
 interface InvalidAiResponse {
   success: false;
   issues: string[];
+}
+
+export interface ProcessBrainDumpContext {
+  files?: ParsedBrainDumpFile[];
+  urls?: string[];
 }
 
 function parseAndValidate(rawResponse: string): ParsedAiResponse | InvalidAiResponse {
@@ -60,16 +69,55 @@ function buildMicroStepCreates(task: AiTask) {
   }));
 }
 
-export async function processBrainDump(userId: string, input: BrainDumpInput) {
+export async function processBrainDump(
+  userId: string,
+  input: BrainDumpInput,
+  context: ProcessBrainDumpContext = {},
+) {
   const timeZone = resolveTimeZone(input.timezone);
+  const files = context.files ?? [];
+  const urls = context.urls ?? extractUrlsFromText(input.text);
+  const links = await fetchLinksContent(urls);
+
+  const textAttachments = files
+    .filter((file): file is ParsedBrainDumpFile & { textContent: string } =>
+      file.kind === 'text' && typeof file.textContent === 'string',
+    )
+    .map((file) => ({ name: file.name, content: file.textContent }));
+
+  const binaryAttachments: AiInlineAttachment[] = files
+    .filter((file): file is ParsedBrainDumpFile & { dataBase64: string } =>
+      file.kind === 'binary' && typeof file.dataBase64 === 'string',
+    )
+    .map((file) => ({
+      name: file.name,
+      mimeType: file.mimeType,
+      dataBase64: file.dataBase64,
+    }));
+
+  const extras: BrainDumpPromptExtras = {
+    textAttachments,
+    binaryAttachmentNames: binaryAttachments.map((item) => item.name),
+    links,
+  };
+
   const provider = getAiProvider();
   const systemPrompt = buildBrainDumpSystemPrompt();
-  const userPrompt = buildBrainDumpUserPrompt(input.text, timeZone);
+  const userPrompt = buildBrainDumpUserPrompt(input.text, timeZone, extras);
+
+  const rawSummaryText = [
+    input.text,
+    ...textAttachments.map((file) => file.content),
+    ...links.filter((link) => link.status === 'ok').map((link) => link.title ?? link.url),
+  ]
+    .filter(Boolean)
+    .join('\n');
 
   const firstRawResponse = await provider.generate({
     systemPrompt,
     userPrompt,
-    rawInput: input.text,
+    rawInput: rawSummaryText,
+    attachments: binaryAttachments,
   });
 
   let attempts = 1;
@@ -83,12 +131,14 @@ export async function processBrainDump(userId: string, input: BrainDumpInput) {
       previousResponse: firstRawResponse,
       issues: parsedResponse.issues,
       timeZone,
+      extras,
     });
 
     const repairRawResponse = await provider.generate({
       systemPrompt,
       userPrompt: repairPrompt,
-      rawInput: input.text,
+      rawInput: rawSummaryText,
+      attachments: binaryAttachments,
     });
 
     parsedResponse = parseAndValidate(repairRawResponse);
@@ -140,6 +190,17 @@ export async function processBrainDump(userId: string, input: BrainDumpInput) {
       timezone: timeZone,
       attempts,
       generatedAt: new Date().toISOString(),
+      links: links.map((link) => ({
+        url: link.url,
+        ...(link.title ? { title: link.title } : {}),
+        status: link.status,
+        ...(link.reason ? { reason: link.reason } : {}),
+      })),
+      attachments: files.map((file) => ({
+        name: file.name,
+        mimeType: file.mimeType,
+        size: file.size,
+      })),
     },
   };
 }

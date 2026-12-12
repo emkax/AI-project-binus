@@ -4,8 +4,8 @@ import { Check, Pause, Play, Volume2 } from 'lucide-react';
 import Header from '../components/Header';
 import Plant from '../components/Plant';
 import Spinner from '../components/Spinner';
-import { getTask } from '../services/tasks';
-import { getActiveSession, startSession, completeSession, clampDuration } from '../services/focus';
+import { getTask, completeTask } from '../services/tasks';
+import { getActiveSession, startSession, completeSession, cancelSession, clampDuration } from '../services/focus';
 import { ApiError } from '../services/api';
 import useSettings from '../hooks/useSettings';
 import './Focus.css';
@@ -66,16 +66,31 @@ export default function Focus() {
         if (!active) return;
         setTask(data);
 
+        if (data.isCompleted || data.status === 'COMPLETED') {
+          if (active) setError('This task is already completed.');
+          return;
+        }
+
+        if (!data.steps || data.steps.length === 0) {
+          if (active) setError('This task has no micro-steps yet.');
+          return;
+        }
+
         // Resume from the first unfinished step.
-        const startIndex = data.done ?? 0;
+        const firstUnfinished = data.steps.findIndex((s) => !s.done);
+        const startIndex = firstUnfinished >= 0 ? firstUnfinished : (data.done ?? 0);
         setCurrent(startIndex);
         setSeconds(stepSeconds(data.steps[startIndex]));
 
         // Reuse an existing active session if it belongs to this task; otherwise
-        // start a new session for the current step.
+        // cancel the stale session and start a new one for the current step.
         const existing = await getActiveSession();
         if (!active) return;
         let s = existing && existing.task?.id === data.id ? existing : null;
+        if (existing && existing.task?.id !== data.id) {
+          await cancelSession(existing.id);
+          if (!active) return;
+        }
         if (!s) {
           const step = data.steps[startIndex];
           if (step) {
@@ -152,6 +167,7 @@ export default function Focus() {
 
       const nextIndex = current + 1;
       if (nextIndex >= total) {
+        await completeTask(task.id);
         setSession(null);
         sessionRef.current = null;
         return navigate('/');

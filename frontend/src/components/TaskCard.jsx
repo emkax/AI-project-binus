@@ -44,7 +44,7 @@ export default function TaskCard({ task, onOpen, onEdit, onDelete, onComplete, o
     const fields = {
       title: title.trim(),
       priorityScore: PRIORITY_SCORE[priority],
-      deadline: deadline ? new Date(deadline).toISOString() : null,
+      deadline: deadline || null,
     };
     Promise.resolve(onSave?.(task, fields)).then((ok) => {
       // parent returns true on success; close edit mode then
@@ -57,8 +57,8 @@ export default function TaskCard({ task, onOpen, onEdit, onDelete, onComplete, o
       className={`task-card${isDone ? ' is-done' : ''}${editing ? ' is-editing' : ''}`}
       role="button"
       tabIndex={0}
-      onClick={() => !editing && onOpen(task)}
-      onKeyDown={(e) => e.key === 'Enter' && !editing && onOpen(task)}
+      onClick={() => !editing && !isDone && onOpen(task)}
+      onKeyDown={(e) => e.key === 'Enter' && !editing && !isDone && onOpen(task)}
     >
       <div className="task-card__art" style={{ '--accent': task.accent }}>
         <Plant variant={task.plant ?? task.id} size={130} />
