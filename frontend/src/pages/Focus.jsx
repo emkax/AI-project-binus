@@ -4,7 +4,7 @@ import { Check, Pause, Play, Volume2 } from 'lucide-react';
 import Header from '../components/Header';
 import Plant from '../components/Plant';
 import Spinner from '../components/Spinner';
-import { getTask } from '../services/tasks';
+import { getTask, completeTask } from '../services/tasks';
 import { getActiveSession, startSession, completeSession, clampDuration } from '../services/focus';
 import { ApiError } from '../services/api';
 import useSettings from '../hooks/useSettings';
@@ -152,6 +152,8 @@ export default function Focus() {
 
       const nextIndex = current + 1;
       if (nextIndex >= total) {
+        // Last step done → mark the whole task complete so it shows as done on Today.
+        await completeTask(task.id);
         setSession(null);
         sessionRef.current = null;
         return navigate('/');
