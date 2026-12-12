@@ -138,7 +138,7 @@ export default function AiPanel({ onSubmit, sending = false }) {
           onChange={(e) => { setText(e.target.value); if (hint) setHint(null); }}
           onPaste={handlePaste}
           disabled={sending}
-          placeholder="Dump tasks, paste a link (https://...), or attach PDF/images/notes for the AI to analyze."
+          placeholder="Tell us everything that’s on your mind — whatever is concerning you, we’ll turn it into small, gentle steps together."
         />
 
         {detectedLinks.length > 0 && (
