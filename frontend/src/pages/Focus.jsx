@@ -5,7 +5,7 @@ import Header from '../components/Header';
 import Plant from '../components/Plant';
 import Spinner from '../components/Spinner';
 import { getTask, completeTask } from '../services/tasks';
-import { getActiveSession, startSession, completeSession, clampDuration } from '../services/focus';
+import { getActiveSession, startSession, completeSession, cancelSession, clampDuration } from '../services/focus';
 import { ApiError } from '../services/api';
 import useSettings from '../hooks/useSettings';
 import './Focus.css';
@@ -72,8 +72,18 @@ export default function Focus() {
 
         const existing = await getActiveSession();
         if (!active) return;
-        let s = existing && existing.task?.id === data.id ? existing : null;
-        if (!s) {
+
+        let s = null;
+        if (existing && existing.task?.id === data.id) {
+          // Active session already belongs to this task → resume it.
+          s = existing;
+        } else {
+          // An active session from a different task would block a new one
+          // (backend allows only one at a time). Cancel it first.
+          if (existing?.id) {
+            await cancelSession(existing.id);
+            if (!active) return;
+          }
           const step = data.steps[startIndex];
           if (step) {
             s = await startSession({ taskId: data.id, microStepId: step.id, durationMinutes: step.minutes });
