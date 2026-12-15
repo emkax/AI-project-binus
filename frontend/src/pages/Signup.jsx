@@ -33,7 +33,7 @@ export default function Signup() {
     setError(null);
     try {
       await signup({ name: name.trim(), email: email.trim(), password });
-      navigate('/', { replace: true });
+      navigate('/today', { replace: true });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not create your account. Please try again.');
     } finally {
