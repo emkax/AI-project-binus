@@ -1,7 +1,6 @@
 import { useEffect } from 'react';
 import './ConfirmDialog.css';
 
-// Reusable confirmation modal. Renders only when `open` is true.
 export default function ConfirmDialog({
   open,
   title = 'Are you sure?',

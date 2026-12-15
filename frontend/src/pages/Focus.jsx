@@ -5,13 +5,14 @@ import Header from '../components/Header';
 import Plant from '../components/Plant';
 import Spinner from '../components/Spinner';
 import { getTask, completeTask } from '../services/tasks';
-import { getActiveSession, startSession, completeSession, cancelSession, clampDuration } from '../services/focus';
+import { getActiveSession, startSession, completeSession, clampDuration } from '../services/focus';
 import { ApiError } from '../services/api';
 import useSettings from '../hooks/useSettings';
 import './Focus.css';
 
 const pad = (n) => String(n).padStart(2, '0');
 const stepSeconds = (step) => clampDuration(step?.minutes) * 60;
+
 
 function useBrownNoise(on) {
   useEffect(() => {
@@ -50,12 +51,11 @@ export default function Focus() {
   const [running, setRunning] = useState(false);
   const [noise, setNoise] = useState(settings.focusSoundDefault);
 
-  const [session, setSession] = useState(null);     // active focus session
-  const [saving, setSaving] = useState(false);       // a complete/advance call is in flight
-  const sessionRef = useRef(null);                   // latest session id for cleanup
+  const [session, setSession] = useState(null);    
+  const [saving, setSaving] = useState(false);
+  const sessionRef = useRef(null);                   
   useBrownNoise(noise);
 
-  // Load the task + establish a focus session (resume active, or start one).
   useEffect(() => {
     let active = true;
     (async () => {
@@ -66,31 +66,13 @@ export default function Focus() {
         if (!active) return;
         setTask(data);
 
-        if (data.isCompleted || data.status === 'COMPLETED') {
-          if (active) setError('This task is already completed.');
-          return;
-        }
-
-        if (!data.steps || data.steps.length === 0) {
-          if (active) setError('This task has no micro-steps yet.');
-          return;
-        }
-
-        // Resume from the first unfinished step.
-        const firstUnfinished = data.steps.findIndex((s) => !s.done);
-        const startIndex = firstUnfinished >= 0 ? firstUnfinished : (data.done ?? 0);
+        const startIndex = data.done ?? 0;
         setCurrent(startIndex);
         setSeconds(stepSeconds(data.steps[startIndex]));
 
-        // Reuse an existing active session if it belongs to this task; otherwise
-        // cancel the stale session and start a new one for the current step.
         const existing = await getActiveSession();
         if (!active) return;
         let s = existing && existing.task?.id === data.id ? existing : null;
-        if (existing && existing.task?.id !== data.id) {
-          await cancelSession(existing.id);
-          if (!active) return;
-        }
         if (!s) {
           const step = data.steps[startIndex];
           if (step) {
@@ -118,7 +100,6 @@ export default function Focus() {
     return () => { active = false; };
   }, [id]);
 
-  // Countdown — runs while the timer is on and a task is loaded.
   useEffect(() => {
     if (!running || !task) return;
     const t = setInterval(() => setSeconds((s) => Math.max(0, s - 1)), 1000);
@@ -143,7 +124,7 @@ export default function Focus() {
         <main className="focus page">
           <div className="focus__error">
             <p>{error ?? 'Task unavailable.'}</p>
-            <button className="btn btn--primary" onClick={() => navigate('/')}>Back to today</button>
+            <button className="btn btn--primary" onClick={() => navigate('/today')}>Back to today</button>
           </div>
         </main>
       </>
@@ -154,13 +135,11 @@ export default function Focus() {
   const currentStep = task.steps[current];
   const stepTotal = stepSeconds(currentStep);
 
-  // Complete the current step (persists to backend), then advance or finish.
   const completeStep = async () => {
     if (saving) return;
     setSaving(true);
     setError(null);
     try {
-      // Complete the active session; backend marks the micro-step done too.
       if (session?.id) {
         await completeSession(session.id, true);
       }
@@ -170,10 +149,9 @@ export default function Focus() {
         await completeTask(task.id);
         setSession(null);
         sessionRef.current = null;
-        return navigate('/');
+        return navigate('/today');
       }
 
-      // Start a session for the next step.
       const nextStep = task.steps[nextIndex];
       const nextSession = await startSession({
         taskId: task.id,

@@ -1,0 +1,81 @@
+.landing { color: var(--dark-sage); }
+.landing a { color: inherit; text-decoration: none; }
+
+.landing__nav {
+  position: sticky; top: 0; z-index: 50;
+  display: flex; align-items: center; justify-content: space-between;
+  height: 72px; padding: 0 clamp(20px, 4vw, 48px);
+  background: rgba(250, 249, 245, 0.9); backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line);
+}
+.landing__brand { display: flex; align-items: center; gap: 12px; }
+.landing__logo { width: 34px; height: 34px; border-radius: 9px; overflow: hidden; display: grid; place-items: center; flex: none; }
+.landing__logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.landing__name { font-size: 26px; line-height: 1; }
+.landing__tagline {
+  font-size: 12px; color: var(--sage); font-weight: 500;
+  padding: 5px 12px; border-radius: 999px; background: var(--light-sage);
+}
+.landing__nav-actions { display: flex; align-items: center; gap: 14px; }
+.landing__login { border: 0; background: none; font-size: 14px; font-weight: 500; color: var(--sage); }
+.landing__nav-actions .btn { height: 40px; padding: 0 18px; }
+
+.landing__hero {
+  display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 48px; align-items: center;
+  max-width: 1120px; margin: 0 auto; padding: 48px clamp(20px, 4vw, 48px) 72px;
+}
+.landing__hero-copy { display: flex; flex-direction: column; gap: 18px; }
+.landing__hero-copy h1 { font-size: clamp(34px, 5vw, 52px); line-height: 1.12; }
+.landing__hero-copy h1 em { font-style: italic; color: var(--sage); }
+.landing__hero-copy > p { font-size: 16px; line-height: 1.6; color: var(--muted); max-width: 540px; }
+.landing__hero-cta { display: flex; gap: 12px; flex-wrap: wrap; }
+
+.landing__demo {
+  max-width: 560px;
+  background: #fff; border: 1px solid var(--line); border-radius: 16px;
+  padding: 20px; box-shadow: 0 10px 30px -10px rgba(31, 61, 43, 0.1);
+}
+.landing__demo-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted); gap: 10px; }
+.landing__demo-count { font-weight: 600; color: var(--sage); background: var(--light-sage); padding: 2px 10px; border-radius: 999px; flex: none; }
+.landing__chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.landing__chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; padding: 6px 12px; border-radius: 999px;
+  background: var(--off-white); border: 1px solid var(--line); color: var(--dark-sage);
+}
+.landing__chip.is-on { background: var(--light-sage); border-color: var(--sage); color: var(--sage); font-weight: 500; }
+.landing__steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.landing__step {
+  display: flex; align-items: center; gap: 12px; padding: 11px 12px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--off-white);
+  cursor: pointer; font-size: 13px;
+}
+.landing__step.is-done { background: var(--light-sage); }
+.landing__step.is-done .landing__step-text { text-decoration: line-through; color: var(--muted); }
+.landing__check {
+  flex: none; width: 20px; height: 20px; border-radius: 6px;
+  border: 2px solid #9EB3A5; background: #fff; display: grid; place-items: center; color: #fff;
+}
+.landing__step.is-done .landing__check { background: var(--sage); border-color: var(--sage); }
+.landing__step-text { flex: 1; }
+.landing__step-min { flex: none; font-size: 11px; color: var(--muted); background: #fff; border: 1px solid var(--line); padding: 2px 8px; border-radius: 8px; }
+.landing__progress { margin-top: 14px; }
+
+.landing__hero-art {
+  position: relative; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px;
+  min-height: 460px; padding: 40px; border-radius: 28px; background: var(--light-sage);
+  border: 1px solid var(--line);
+}
+.landing__hero-plant { display: flex; align-items: flex-end; justify-content: center; }
+.landing__hero-caption { text-align: center; }
+.landing__hero-caption h2 { font-size: 28px; color: var(--dark-sage); }
+.landing__hero-caption p { margin-top: 6px; font-size: 14px; color: var(--muted); }
+.landing__petal { position: absolute; color: var(--sage); opacity: 0.35; }
+.landing__petal--1 { top: 12%; left: 12%; }
+.landing__petal--2 { top: 18%; right: 14%; }
+.landing__petal--3 { bottom: 14%; right: 16%; }
+
+@media (max-width: 900px) {
+  .landing__hero { grid-template-columns: 1fr; }
+}

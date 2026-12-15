@@ -6,7 +6,7 @@ import HelpMenu from './HelpMenu';
 import './Header.css';
 
 const links = [
-  { to: '/', label: 'Today', end: true },
+  { to: '/today', label: 'Today', end: true },
   { to: '/garden', label: 'My garden' },
 ];
 

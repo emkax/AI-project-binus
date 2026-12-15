@@ -141,7 +141,7 @@ export default function GardenPlant() {
                   Finish a small step and this plant will join your garden.<br />
                   Every task you complete adds to its story.
                 </p>
-                <button className="btn btn--primary" onClick={() => navigate('/')}>Go to today’s tasks</button>
+                <button className="btn btn--primary" onClick={() => navigate('/today')}>Go to today’s tasks</button>
               </div>
             )}
           </section>
