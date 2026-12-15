@@ -4,8 +4,9 @@ export const brainDumpRequestSchema = z.object({
   text: z
     .string()
     .trim()
-    .min(10, 'Tuliskan setidaknya 10 karakter agar AI dapat memahami konteks')
-    .max(5000, 'Brain dump maksimal 5000 karakter'),
+    .max(5000, 'Brain dump maksimal 5000 karakter')
+    .optional()
+    .default(''),
   timezone: z.string().trim().optional(),
 });
 

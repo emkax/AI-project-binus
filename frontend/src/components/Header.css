@@ -11,7 +11,15 @@
 }
 .header__logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .header__name { font-family: var(--font-serif); font-size: 28px; line-height: 1; }
-.header__tagline { font-size: 12px; color: var(--muted); margin-left: 4px; }
+.header__tagline {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--light-sage);
+  font-size: 12px;
+  line-height: 1.2;
+  color: var(--muted);
+  white-space: nowrap;
+}
 
 .header__nav {
   position: absolute; left: 50%; transform: translateX(-50%);

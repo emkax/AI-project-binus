@@ -1,28 +1,41 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Flag, Calendar, ChevronDown } from 'lucide-react';
+import { Flag, Calendar, ChevronDown, X } from 'lucide-react';
 import Header from '../components/Header';
 import CalendarPanel from '../components/CalendarPanel';
 import AiPanel from '../components/AiPanel';
 import TaskCard from '../components/TaskCard';
 import Spinner from '../components/Spinner';
-import { listTasks, submitBrainDump, completeTask, updateTask, deleteTask } from '../services/tasks';
+import { listTasks, submitBrainDump, completeTask, updateTask, deleteTask, taskDateKey } from '../services/tasks';
 import { ApiError } from '../services/api';
 import './Today.css';
 
 const PRIORITY_RANK = { high: 0, medium: 1, low: 2 };
+const isTaskDone = (t) => t.isCompleted || t.status === 'COMPLETED';
+
+function formatFilterDate(dateKey) {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
 
 export default function Today() {
   const navigate = useNavigate();
   const [tasks, setTasks] = useState([]);
   const [filter, setFilter] = useState('all');
   const [sort, setSort] = useState('due');
+  const [selectedDate, setSelectedDate] = useState(null);
 
   const [loading, setLoading] = useState(true);
-  const [sending, setSending] = useState(false);  
-  const [completingId, setCompletingId] = useState(null); 
+  const [sending, setSending] = useState(false);
+  const [completingId, setCompletingId] = useState(null);
   const [savingId, setSavingId] = useState(null);
   const [error, setError] = useState(null);
+  const [notice, setNotice] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -30,7 +43,7 @@ export default function Today() {
       setLoading(true);
       setError(null);
       try {
-        const data = await listTasks();
+        const data = await listTasks({ limit: '100' });
         if (active) setTasks(data);
       } catch (err) {
         if (active) setError(err instanceof ApiError ? err.message : 'Could not load tasks.');
@@ -41,14 +54,26 @@ export default function Today() {
     return () => { active = false; };
   }, []);
 
-  const handleBrainDump = async (text) => {
+  const handleBrainDump = async (payload) => {
+    const text = typeof payload === 'string' ? payload : (payload?.text ?? '');
+    const files = typeof payload === 'string' ? [] : (payload?.files ?? []);
     setSending(true);
     setError(null);
+    setNotice(null);
     try {
-      const created = await submitBrainDump(text);
+      const { tasks: created, meta } = await submitBrainDump(text, { files });
       setTasks((prev) => [...created, ...prev]);
+
+      const failedLinks = (meta?.links ?? []).filter((link) => link.status === 'failed');
+      if (failedLinks.length > 0) {
+        setNotice(
+          `Created ${created.length} ${created.length === 1 ? 'task' : 'tasks'}, though ${failedLinks.length} link(s) could not be fetched automatically (${failedLinks.map((l) => l.url).join(', ')}).`
+        );
+      }
+      return true;
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not process your brain dump.');
+      return false;
     } finally {
       setSending(false);
     }
@@ -67,8 +92,6 @@ export default function Today() {
     }
   };
 
-  // Section 4: edit a task (title / priority / deadline) → PATCH /tasks/:id.
-  // Returns true on success so the card can close edit mode.
   const handleSave = async (task, fields) => {
     setSavingId(task.id);
     setError(null);
@@ -84,38 +107,51 @@ export default function Today() {
     }
   };
 
-  // Section 4: permanently delete → DELETE /tasks/:id, then remove from view.
   const handleDelete = async (task) => {
     setError(null);
     const prev = tasks;
-    setTasks((all) => all.filter((x) => x.id !== task.id)); // optimistic
+    setTasks((all) => all.filter((x) => x.id !== task.id));
     try {
       await deleteTask(task.id);
     } catch (err) {
-      setTasks(prev); // rollback on failure
+      setTasks(prev);
       setError(err instanceof ApiError ? err.message : 'Could not delete the task.');
     }
   };
 
+  const dateScopedTasks = useMemo(
+    () => (selectedDate ? tasks.filter((t) => taskDateKey(t) === selectedDate) : tasks),
+    [tasks, selectedDate],
+  );
+
+  const activeTasks = useMemo(() => tasks.filter((t) => !isTaskDone(t)), [tasks]);
+  const scopedActive = useMemo(() => dateScopedTasks.filter((t) => !isTaskDone(t)), [dateScopedTasks]);
+  const scopedDone = useMemo(() => dateScopedTasks.filter(isTaskDone), [dateScopedTasks]);
+
   const counts = {
-    all: tasks.length,
-    progress: tasks.filter((t) => t.done > 0).length,
-    new: tasks.filter((t) => t.done === 0).length,
+    all: scopedActive.length,
+    progress: scopedActive.filter((t) => t.done > 0).length,
+    new: scopedActive.filter((t) => t.done === 0).length,
+    done: scopedDone.length,
   };
 
   const visible = useMemo(() => {
-    const list = tasks.filter((t) =>
-      filter === 'all' ? true : filter === 'progress' ? t.done > 0 : t.done === 0
-    );
+    const list =
+      filter === 'done'
+        ? scopedDone
+        : scopedActive.filter((t) =>
+            filter === 'all' ? true : filter === 'progress' ? t.done > 0 : t.done === 0
+          );
     return [...list].sort((a, b) =>
       sort === 'priority' ? PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority] : a.dueRank - b.dueRank
     );
-  }, [tasks, filter, sort]);
+  }, [scopedActive, scopedDone, filter, sort]);
 
   const tabs = [
     ['all', 'All tasks'],
     ['progress', 'In progress'],
     ['new', 'Not started'],
+    ['done', 'Completed'],
   ];
 
   return (
@@ -125,21 +161,26 @@ export default function Today() {
         <section className="today__hero">
           <h1 className="serif">A little progress, every day.</h1>
           <p>
-            {tasks.length > 0 && `${tasks.length} ${tasks.length === 1 ? 'task' : 'tasks'}. `}
+            {activeTasks.length > 0 && `${activeTasks.length} ${activeTasks.length === 1 ? 'task' : 'tasks'}. `}
             One small step at a time. You’ve got this.
           </p>
         </section>
 
         <div className="today__layout">
           <aside>
-            <CalendarPanel plannedCount={tasks.length} />
+            <CalendarPanel
+              tasks={activeTasks}
+              plannedCount={activeTasks.length}
+              selectedDate={selectedDate}
+              onSelectDate={setSelectedDate}
+            />
             <AiPanel onSubmit={handleBrainDump} sending={sending} />
           </aside>
 
           <section>
             <div className="today__title">
               <h2 className="serif">Your tasks</h2>
-              <span>{tasks.length} active</span>
+              <span>{activeTasks.length} active</span>
             </div>
 
             <div className="filters">
@@ -169,12 +210,28 @@ export default function Today() {
               </label>
             </div>
 
+            {selectedDate && (
+              <div className="today__date-filter">
+                <span>Showing tasks for <strong>{formatFilterDate(selectedDate)}</strong></span>
+                <button type="button" onClick={() => setSelectedDate(null)} aria-label="Clear date filter">
+                  <X size={13} /> Show all dates
+                </button>
+              </div>
+            )}
+
+            {notice && <p className="today__notice" role="status">{notice}</p>}
             {error && <p className="today__error" role="alert">{error}</p>}
 
             {loading ? (
               <div className="today__loading"><Spinner size={22} label="Loading your tasks…" /></div>
             ) : visible.length === 0 ? (
-              <p className="today__empty">No tasks yet. Try a brain dump to get started.</p>
+              <p className="today__empty">
+                {selectedDate
+                  ? 'No tasks scheduled for this date. Click the date again or "Show all dates" to see everything.'
+                  : filter === 'done'
+                    ? 'No completed tasks yet.'
+                    : 'No tasks yet. Try a brain dump to get started.'}
+              </p>
             ) : (
               <div className="today__grid">
                 {visible.map((t) => (

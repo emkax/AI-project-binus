@@ -41,9 +41,9 @@ export default function Login() {
       {/* Left: form */}
       <section className="login__form-side">
         <div className="login__brand">
-          <span className="login__logo"><img src="/image.png" alt="sekarin logo" /></span>
-          <span className="login__name">sekarin</span>
-          <span className="login__tagline">Room for one small step</span>
+          <span className="login__logo"><img src="/image.png" alt="SeKarin logo" /></span>
+          <span className="login__name">SeKarin</span>
+          <span className="login__tagline">Sekarang Kelarin</span>
         </div>
 
         <div className="login__form-wrap">

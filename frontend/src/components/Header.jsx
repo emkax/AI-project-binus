@@ -16,9 +16,9 @@ export default function Header({ locked = false }) {
   return (
     <header className="header">
       <div className="header__brand">
-        <span className="header__logo"><img src="/image.png" alt="sekarin logo" /></span>
-        <span className="header__name">sekarin</span>
-        <span className="header__tagline">Room for one small step</span>
+        <span className="header__logo"><img src="/image.png" alt="SeKarin logo" /></span>
+        <span className="header__name">SeKarin</span>
+        <span className="header__tagline">Sekarang Kelarin</span>
       </div>
 
       <nav className={`header__nav${locked ? ' is-locked' : ''}`}>

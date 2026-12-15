@@ -48,6 +48,20 @@ export class GeminiAiProvider implements AiProvider {
     const maxAttempts = 2;
     let lastError: AppError | undefined;
 
+    const userParts: Array<
+      | { text: string }
+      | { inlineData: { mimeType: string; data: string } }
+    > = [{ text: request.userPrompt }];
+
+    for (const attachment of request.attachments ?? []) {
+      userParts.push({
+        inlineData: {
+          mimeType: attachment.mimeType,
+          data: attachment.dataBase64,
+        },
+      });
+    }
+
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), this.timeoutMs);
@@ -66,7 +80,7 @@ export class GeminiAiProvider implements AiProvider {
             contents: [
               {
                 role: 'user',
-                parts: [{ text: request.userPrompt }],
+                parts: userParts,
               },
             ],
             generationConfig: {

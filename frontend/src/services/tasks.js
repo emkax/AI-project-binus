@@ -31,6 +31,17 @@ function mapMicroStep(step) {
   };
 }
 
+export function toLocalDateKey(iso) {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+export function taskDateKey(task) {
+  return toLocalDateKey(task?.deadline || task?.createdAt);
+}
+
 // Maps one backend Task into the object your TaskCard / Focus read.
 export function mapTask(task) {
   const steps = (task.microSteps ?? []).map(mapMicroStep);
@@ -44,6 +55,7 @@ export function mapTask(task) {
     due,
     dueRank: DUE_RANK[due] ?? 3,
     deadline: task.deadline ?? null, // raw ISO, for editing
+    createdAt: task.createdAt ?? null,
     priority: PRIORITY_FROM_LEVEL[task.priorityLevel] ?? 'medium',
     priorityScore: task.priorityScore ?? null,
     plant: task.id, // Plant.jsx hashes this to pick an image
@@ -66,13 +78,33 @@ export function mapTask(task) {
 
 // --- API calls ---
 
-// Task 1: Brain dump -> returns the created tasks (already mapped).
-export async function submitBrainDump(text, timezone) {
+// Task 1: Brain dump (supports text, links, and optional file uploads) -> returns { tasks, meta }.
+export async function submitBrainDump(text, options = {}) {
+  const opts = typeof options === 'string' ? { timezone: options } : options;
+  const timezone = opts.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const files = opts.files ?? [];
+
+  let body;
+  if (files.length > 0) {
+    const formData = new FormData();
+    formData.append('text', text ?? '');
+    if (timezone) formData.append('timezone', timezone);
+    for (const file of files) {
+      formData.append('files', file);
+    }
+    body = formData;
+  } else {
+    body = { text, ...(timezone ? { timezone } : {}) };
+  }
+
   const payload = await apiFetch('/brain-dump', {
     method: 'POST',
-    body: { text, ...(timezone ? { timezone } : {}) },
+    body,
   });
-  return (payload.data ?? []).map(mapTask);
+  return {
+    tasks: (payload.data ?? []).map(mapTask),
+    meta: payload.meta ?? null,
+  };
 }
 
 // Task 2: list tasks (already mapped).

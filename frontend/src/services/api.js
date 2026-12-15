@@ -4,6 +4,7 @@ const BASE_URL =
 
 // Access token kept in memory only. Set on login/signup/refresh.
 let accessToken = null;
+let refreshPromise = null;
 
 export function setAccessToken(token) {
   accessToken = token;
@@ -26,15 +27,16 @@ export class ApiError extends Error {
 
 // Low-level request. `retry` guards against infinite refresh loops.
 async function request(path, { method = 'GET', body, auth = true, headers } = {}, retry = true) {
+  const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
   const res = await fetch(`${BASE_URL}${path}`, {
     method,
     credentials: 'include', // send/receive the refresh_token cookie
     headers: {
-      ...(body ? { 'Content-Type': 'application/json' } : {}),
+      ...(body && !isFormData ? { 'Content-Type': 'application/json' } : {}),
       ...(auth && accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
       ...headers,
     },
-    body: body ? JSON.stringify(body) : undefined,
+    body: body ? (isFormData ? body : JSON.stringify(body)) : undefined,
   });
 
   if (res.status === 204) return null;
@@ -72,23 +74,32 @@ export function apiFetch(path, options = {}) {
 }
 
 // Ask the backend for a fresh access token using the refresh-token cookie.
-// Returns the new token on success, or null if refresh failed (not logged in).
+// Deduplicates concurrent calls (e.g. React.StrictMode double-mount) so refresh
+// token rotation never revokes an in-flight token prematurely.
 export async function refreshAccessToken() {
-  try {
-    const res = await fetch(`${BASE_URL}/auth/refresh`, {
-      method: 'POST',
-      credentials: 'include',
-    });
-    if (!res.ok) {
+  if (refreshPromise) return refreshPromise;
+
+  refreshPromise = (async () => {
+    try {
+      const res = await fetch(`${BASE_URL}/auth/refresh`, {
+        method: 'POST',
+        credentials: 'include',
+      });
+      if (!res.ok) {
+        setAccessToken(null);
+        return null;
+      }
+      const payload = await res.json();
+      const token = payload?.data?.accessToken ?? null;
+      setAccessToken(token);
+      return token;
+    } catch {
       setAccessToken(null);
       return null;
+    } finally {
+      refreshPromise = null;
     }
-    const payload = await res.json();
-    const token = payload?.data?.accessToken ?? null;
-    setAccessToken(token);
-    return token;
-  } catch {
-    setAccessToken(null);
-    return null;
-  }
+  })();
+
+  return refreshPromise;
 }

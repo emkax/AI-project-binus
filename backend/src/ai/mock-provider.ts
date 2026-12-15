@@ -17,7 +17,16 @@ export class MockAiProvider implements AiProvider {
       .filter(Boolean)
       .slice(0, 5);
 
-    const inputs = lines.length > 0 ? lines : ['Menyelesaikan tugas dari brain dump'];
+    const attachmentLines = (request.attachments ?? [])
+      .map((attachment) => `Tinjau dan kerjakan file: ${attachment.name}`)
+      .slice(0, 3);
+
+    const inputs =
+      lines.length > 0
+        ? lines
+        : attachmentLines.length > 0
+          ? attachmentLines
+          : ['Menyelesaikan tugas dari brain dump'];
 
     const tasks = inputs.map((line, index) => {
       const title = truncate(line, 120);
