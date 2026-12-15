@@ -1,0 +1,31 @@
+.confirm__overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(9, 30, 18, 0.35);
+}
+
+.confirm__box {
+  width: 100%;
+  max-width: 380px;
+  padding: 24px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 20px 48px rgba(31, 61, 43, 0.22);
+}
+
+.confirm__title { font-size: 20px; color: var(--dark-sage); }
+.confirm__message { margin-top: 10px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+
+.confirm__actions { display: flex; gap: 10px; margin-top: 22px; }
+.confirm__actions .btn { flex: 1; height: 42px; }
+
+.confirm__danger {
+  background: var(--vermilion);
+  border-color: var(--vermilion);
+  color: #fff;
+}
