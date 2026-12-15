@@ -19,7 +19,7 @@ export default function Login() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
 
-  const from = location.state?.from?.pathname ?? '/';
+  const from = location.state?.from?.pathname ?? '/today';
 
   const handleSubmit = async (e) => {
     e.preventDefault();
