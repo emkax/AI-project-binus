@@ -10,6 +10,7 @@ export interface FetchedLinkResult {
   content?: string;
   contentType?: string;
   reason?: string;
+  cached?: boolean;
 }
 
 const MAX_URLS = 3;
@@ -17,6 +18,14 @@ const FETCH_TIMEOUT_MS = 8000;
 const MAX_REDIRECTS = 3;
 const MAX_BODY_BYTES = 512 * 1024;
 const MAX_TEXT_CHARS = 4000;
+const LINK_CACHE_TTL_MS = 15 * 60 * 1000;
+const LINK_CACHE_MAX_ENTRIES = 100;
+
+const linkCache = new Map<string, { expiresAt: number; result: FetchedLinkResult }>();
+
+export function clearLinkCache(): void {
+  linkCache.clear();
+}
 
 const URL_REGEX = /https?:\/\/[^\s<>"'`]+/gi;
 
@@ -212,6 +221,15 @@ async function readBodyLimited(response: Response, maxBytes: number): Promise<st
 }
 
 async function fetchSingleLink(url: string): Promise<FetchedLinkResult> {
+  const now = Date.now();
+  const cachedEntry = linkCache.get(url);
+  if (cachedEntry) {
+    if (cachedEntry.expiresAt > now) {
+      return { ...cachedEntry.result, cached: true };
+    }
+    linkCache.delete(url);
+  }
+
   try {
     let currentUrl = (await assertSafePublicUrl(url)).toString();
     let response: Response | undefined;
@@ -291,7 +309,7 @@ async function fetchSingleLink(url: string): Promise<FetchedLinkResult> {
         };
       }
 
-      return {
+      const result: FetchedLinkResult = {
         url,
         finalUrl: currentUrl,
         status: 'ok',
@@ -300,15 +318,27 @@ async function fetchSingleLink(url: string): Promise<FetchedLinkResult> {
         content,
         contentType,
       };
+      if (linkCache.size >= LINK_CACHE_MAX_ENTRIES) {
+        const oldestKey = linkCache.keys().next().value;
+        if (oldestKey) linkCache.delete(oldestKey);
+      }
+      linkCache.set(url, { expiresAt: Date.now() + LINK_CACHE_TTL_MS, result });
+      return result;
     }
 
-    return {
+    const result: FetchedLinkResult = {
       url,
       finalUrl: currentUrl,
       status: 'ok',
       content: rawText.trim().slice(0, MAX_TEXT_CHARS),
       contentType,
     };
+    if (linkCache.size >= LINK_CACHE_MAX_ENTRIES) {
+      const oldestKey = linkCache.keys().next().value;
+      if (oldestKey) linkCache.delete(oldestKey);
+    }
+    linkCache.set(url, { expiresAt: Date.now() + LINK_CACHE_TTL_MS, result });
+    return result;
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Gagal membuka URL';
     return { url, status: 'failed', reason: message };

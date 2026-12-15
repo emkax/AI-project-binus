@@ -103,8 +103,9 @@ export function formatDuration(totalMinutes: number): string {
   return `${remainder} menit`;
 }
 
-export function describeCurrentDateTime(timeZone: string): string {
-  const now = DateTime.now().setZone(timeZone).setLocale('id');
+export function describeCurrentDateTime(timeZone: string, referenceIso?: string): string {
+  const base = referenceIso ? DateTime.fromISO(referenceIso) : DateTime.now();
+  const now = (base.isValid ? base : DateTime.now()).setZone(timeZone).setLocale('id');
 
   return `Sekarang: ${now.toFormat('cccc, dd LLLL yyyy, HH:mm')} (${timeZone}); tanggal ISO: ${now.toISODate()}`;
 }

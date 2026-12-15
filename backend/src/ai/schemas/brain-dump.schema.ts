@@ -28,6 +28,13 @@ const deadlineSchema = z
   });
 
 const aiTaskSchema = z.object({
+  action: z
+    .enum(['CREATE', 'SKIP_DUPLICATE', 'APPEND_STEPS'])
+    .optional()
+    .default('CREATE'),
+  duplicateOfTaskId: z
+    .union([z.string(), z.null(), z.undefined()])
+    .transform((value) => (typeof value === 'string' && value.trim() !== '' ? value.trim() : null)),
   title: z
     .string()
     .trim()
@@ -54,8 +61,30 @@ export const aiBrainDumpSchema = z.object({
     .transform((tasks) => tasks.slice(0, 10)),
 });
 
+export const aiSimplifyStepSchema = z.object({
+  steps: z
+    .array(
+      z.object({
+        title: z
+          .string()
+          .trim()
+          .min(1, 'Judul langkah wajib diisi')
+          .transform((value) => value.slice(0, 200)),
+        estimatedMinutes: z.coerce.number().int().transform((value) => clamp(value, 5, 10)),
+      }),
+    )
+    .min(2, 'Minimal 2 langkah kecil')
+    .max(3, 'Maksimal 3 langkah kecil'),
+  encouragement: z
+    .string()
+    .trim()
+    .min(1)
+    .transform((value) => value.slice(0, 300)),
+});
+
 export type AiBrainDumpResult = z.infer<typeof aiBrainDumpSchema>;
 export type AiTask = z.infer<typeof aiTaskSchema>;
+export type AiSimplifyStepResult = z.infer<typeof aiSimplifyStepSchema>;
 
 export function normalizeAiBrainDumpPayload(payload: unknown): unknown {
   if (Array.isArray(payload)) {

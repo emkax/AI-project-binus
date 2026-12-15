@@ -82,8 +82,14 @@ export const taskStepParamsSchema = z.object({
   stepId: z.string().trim().min(1).max(64),
 });
 
+export const simplifyMicroStepSchema = z.object({
+  reason: z.string().trim().max(300, 'Alasan maksimal 300 karakter').optional(),
+  timezone: z.string().trim().optional(),
+});
+
 export type CreateTaskInput = z.infer<typeof createTaskSchema>;
 export type UpdateTaskInput = z.infer<typeof updateTaskSchema>;
 export type UpdateMicroStepInput = z.infer<typeof updateMicroStepSchema>;
 export type ListTasksQuery = z.infer<typeof listTasksQuerySchema>;
 export type MicroStepInput = z.infer<typeof microStepInputSchema>;
+export type SimplifyMicroStepInput = z.infer<typeof simplifyMicroStepSchema>;
