@@ -3,19 +3,25 @@
   grid-template-columns: 1fr 1fr;
   min-height: 100vh;
   gap: 24px;
-  padding: 24px;
+  padding: 0 24px 24px;
   background: var(--off-white);
 }
 
-/* ── Left: form side ── */
 .login__form-side {
   position: relative;
   display: flex;
   flex-direction: column;
-  padding: 18px 24px;
+  padding: 0;   
 }
 
-.login__brand { display: flex; align-items: center; gap: 12px; }
+.login__brand {
+  display: flex; align-items: center; gap: 12px;
+  height: 75px;
+  margin: 0 -24px;
+  padding: 0 clamp(20px, 3vw, 45px);
+  border-bottom: 1px solid var(--line);
+  background: var(--off-white);
+}
 .login__logo {
   width: 34px; height: 34px; border-radius: 9px; overflow: hidden;
   display: grid; place-items: center;
