@@ -50,8 +50,8 @@ export default function Landing() {
       {/* Nav */}
       <header className="landing__nav">
         <div className="landing__brand">
-          <span className="landing__logo"><img src="/image.png" alt="SeKarin logo" /></span>
-          <span className="landing__name serif">SeKarin</span>
+          <span className="landing__logo"><img src="/image.png" alt="SekaRin logo" /></span>
+          <span className="landing__name serif">SekaRin</span>
           <span className="landing__tagline">Sekarang Kelarin</span>
         </div>
         <div className="landing__nav-actions">
@@ -67,7 +67,7 @@ export default function Landing() {
             A big task feels heavy? <em>Break it into small steps</em> that feel light.
           </h1>
           <p>
-            You're not lazy, your brain is just overwhelmed by the mountain. <b>SeKarin</b> turns a
+            You're not lazy, your brain is just overwhelmed by the mountain. <b>SekaRin</b> turns a
             messy brain dump into prioritized tasks and 5–15 minute micro-steps, and grows a garden
             as you go.
           </p>
