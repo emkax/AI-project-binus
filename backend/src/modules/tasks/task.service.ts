@@ -1,15 +1,24 @@
 import { Prisma } from '@prisma/client';
+import { getAiProvider } from '../../ai';
+import { extractJsonObject, truncate } from '../../ai/json';
+import {
+  buildStepSimplifySystemPrompt,
+  buildStepSimplifyUserPrompt,
+} from '../../ai/prompts/brain-dump.prompt';
+import { aiSimplifyStepSchema } from '../../ai/schemas/brain-dump.schema';
 import { env } from '../../config/env';
 import { AppError } from '../../lib/errors';
 import { prisma } from '../../lib/prisma';
 import { getDayRange, parseDeadline, parseFilterDate, resolveTimeZone } from '../../lib/time';
 import { buildPaginationMeta } from '../../lib/validators/common';
+import { getUserBehaviorProfile } from '../personalization/behavioral-profiler';
 import { taskInclude, toTaskDto, type TaskWithSteps } from './task.dto';
 import { priorityLevelFromScore } from './task.priority';
 import type {
   CreateTaskInput,
   ListTasksQuery,
   MicroStepInput,
+  SimplifyMicroStepInput,
   UpdateMicroStepInput,
   UpdateTaskInput,
 } from './task.schema';
@@ -372,4 +381,151 @@ export async function setMicroStepCompletion(
 
   const updatedTask = await getOwnedTaskOrThrow(userId, task.id);
   return toTaskDto(updatedTask);
+}
+
+function parseSimplifyResponse(rawText: string) {
+  try {
+    const json = extractJsonObject(rawText);
+    const parsed = aiSimplifyStepSchema.safeParse(json);
+    if (!parsed.success) {
+      return {
+        success: false as const,
+        issues: parsed.error.issues.map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`),
+      };
+    }
+    return { success: true as const, data: parsed.data };
+  } catch (error) {
+    return {
+      success: false as const,
+      issues: [error instanceof Error ? error.message : 'Respons AI tidak valid'],
+    };
+  }
+}
+
+export async function simplifyMicroStep(
+  userId: string,
+  taskId: string,
+  stepId: string,
+  input: SimplifyMicroStepInput,
+) {
+  const task = await getOwnedTaskOrThrow(userId, taskId);
+  const targetStep = getMicroStepOrThrow(task, stepId);
+
+  if (targetStep.isCompleted) {
+    throw new AppError(409, 'MICRO_STEP_ALREADY_COMPLETED', 'Micro-step yang sudah selesai tidak dapat dipecah lagi');
+  }
+
+  const timeZone = resolveTimeZone(input.timezone);
+  const behaviorProfile = await getUserBehaviorProfile(userId, timeZone);
+  const provider = getAiProvider();
+  const systemPrompt = buildStepSimplifySystemPrompt();
+  const userPrompt = buildStepSimplifyUserPrompt({
+    taskTitle: task.title,
+    taskCategory: task.category,
+    stepTitle: targetStep.title,
+    stepMinutes: targetStep.estimatedMinutes,
+    reason: input.reason,
+    behaviorProfileSummary: behaviorProfile.promptSummary,
+  });
+
+  const preferredModel = env.GEMINI_FALLBACK_MODEL.trim() || undefined;
+  const firstGen = await provider.generateWithMeta({
+    systemPrompt,
+    userPrompt,
+    rawInput: targetStep.title,
+    preferredModel,
+    taskType: 'simplify_step',
+  });
+
+  let parsed = parseSimplifyResponse(firstGen.text);
+  let totalLatencyMs = firstGen.latencyMs;
+  let attempts = 1;
+  let modelUsed = firstGen.modelUsed;
+  let fallbackUsed = firstGen.fallbackUsed;
+
+  if (!parsed.success) {
+    attempts = 2;
+    const repairPrompt = [
+      'Respons sebelumnya tidak valid. Perbaiki error berikut dan balas HANYA JSON valid:',
+      ...parsed.issues.map((issue) => `- ${issue}`),
+      '',
+      `Respons sebelumnya: ${truncate(firstGen.text, 1500)}`,
+      '',
+      userPrompt,
+    ].join('\n');
+
+    const repairGen = await provider.generateWithMeta({
+      systemPrompt,
+      userPrompt: repairPrompt,
+      rawInput: targetStep.title,
+      preferredModel,
+      taskType: 'simplify_step',
+    });
+
+    totalLatencyMs += repairGen.latencyMs;
+    modelUsed = repairGen.modelUsed;
+    fallbackUsed = fallbackUsed || repairGen.fallbackUsed;
+    parsed = parseSimplifyResponse(repairGen.text);
+
+    if (!parsed.success) {
+      throw new AppError(
+        502,
+        'AI_INVALID_RESPONSE',
+        'AI tidak mengembalikan format pemecahan langkah yang valid',
+        { issues: parsed.issues },
+      );
+    }
+  }
+
+  const newSteps = parsed.data.steps;
+  const insertDelta = newSteps.length - 1;
+
+  await prisma.$transaction(async (transaction) => {
+    await transaction.focusSession.updateMany({
+      where: { microStepId: targetStep.id, status: 'ACTIVE' },
+      data: { microStepId: null },
+    });
+
+    if (insertDelta > 0) {
+      await transaction.microStep.updateMany({
+        where: {
+          taskId: task.id,
+          order: { gt: targetStep.order },
+        },
+        data: {
+          order: { increment: insertDelta },
+        },
+      });
+    }
+
+    await transaction.microStep.delete({ where: { id: targetStep.id } });
+
+    await transaction.microStep.createMany({
+      data: newSteps.map((step, index) => ({
+        taskId: task.id,
+        title: step.title,
+        description: null,
+        estimatedMinutes: step.estimatedMinutes,
+        order: targetStep.order + index,
+      })),
+    });
+  });
+
+  const updatedTask = await getOwnedTaskOrThrow(userId, task.id);
+
+  return {
+    task: toTaskDto(updatedTask),
+    meta: {
+      simplifiedStepTitle: targetStep.title,
+      createdStepsCount: newSteps.length,
+      encouragement: parsed.data.encouragement,
+      telemetry: {
+        provider: provider.name,
+        modelUsed,
+        fallbackUsed,
+        latencyMs: totalLatencyMs,
+        attempts,
+      },
+    },
+  };
 }

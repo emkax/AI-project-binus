@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import { setRefreshCookie } from '../../lib/cookies';
 import { getAuthUser } from '../../middleware/require-auth';
+import { getUserBehaviorProfile } from '../personalization/behavioral-profiler';
 import { changePasswordSchema, updateProfileSchema } from './users.schema';
 import * as usersService from './users.service';
 
@@ -9,6 +10,14 @@ export async function getMe(req: Request, res: Response): Promise<void> {
   const profile = await usersService.getProfile(user.id);
 
   res.status(200).json({ data: profile });
+}
+
+export async function getBehaviorProfile(req: Request, res: Response): Promise<void> {
+  const user = getAuthUser(req);
+  const timezone = typeof req.query.timezone === 'string' ? req.query.timezone : undefined;
+  const behaviorProfile = await getUserBehaviorProfile(user.id, timezone);
+
+  res.status(200).json({ data: behaviorProfile });
 }
 
 export async function updateMe(req: Request, res: Response): Promise<void> {

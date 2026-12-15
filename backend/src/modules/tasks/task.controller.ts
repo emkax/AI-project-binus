@@ -4,6 +4,7 @@ import {
   createTaskSchema,
   listTasksQuerySchema,
   microStepInputSchema,
+  simplifyMicroStepSchema,
   taskParamsSchema,
   taskStepParamsSchema,
   updateMicroStepSchema,
@@ -109,4 +110,13 @@ export async function reopenStep(req: Request, res: Response): Promise<void> {
   const task = await taskService.setMicroStepCompletion(user.id, id, stepId, false);
 
   res.status(200).json({ data: task });
+}
+
+export async function simplifyStep(req: Request, res: Response): Promise<void> {
+  const user = getAuthUser(req);
+  const { id, stepId } = taskStepParamsSchema.parse(req.params);
+  const input = simplifyMicroStepSchema.parse(req.body ?? {});
+  const result = await taskService.simplifyMicroStep(user.id, id, stepId, input);
+
+  res.status(200).json({ data: result.task, meta: result.meta });
 }

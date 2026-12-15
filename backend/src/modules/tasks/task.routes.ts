@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { brainDumpRateLimiter } from '../../middleware/rate-limit';
 import { requireAuth } from '../../middleware/require-auth';
 import * as taskController from './task.controller';
 
@@ -19,3 +20,4 @@ tasksRouter.patch('/:id/steps/:stepId', taskController.updateStep);
 tasksRouter.delete('/:id/steps/:stepId', taskController.removeStep);
 tasksRouter.patch('/:id/steps/:stepId/complete', taskController.completeStep);
 tasksRouter.patch('/:id/steps/:stepId/reopen', taskController.reopenStep);
+tasksRouter.post('/:id/steps/:stepId/simplify', brainDumpRateLimiter, taskController.simplifyStep);

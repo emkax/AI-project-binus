@@ -18,6 +18,7 @@ dist/
 build/
 out/
 .next/
+backend/evals/reports/
 
 # Logs & OS files
 *.log

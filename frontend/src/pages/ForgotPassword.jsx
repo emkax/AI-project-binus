@@ -34,8 +34,8 @@ export default function ForgotPassword() {
       {/* Left: form */}
       <section className="login__form-side">
         <div className="login__brand">
-          <span className="login__logo"><img src="/image.png" alt="SeKarin logo" /></span>
-          <span className="login__name">SeKarin</span>
+          <span className="login__logo"><img src="/image.png" alt="SekaRin logo" /></span>
+          <span className="login__name">SekaRin</span>
           <span className="login__tagline">Sekarang Kelarin</span>
         </div>
 
