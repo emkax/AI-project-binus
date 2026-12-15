@@ -16,8 +16,8 @@ export default function Header({ locked = false }) {
   return (
     <header className="header">
       <div className="header__brand">
-        <span className="header__logo"><img src="/image.png" alt="SeKarin logo" /></span>
-        <span className="header__name">SeKarin</span>
+        <span className="header__logo"><img src="/image.png" alt="SekaRin logo" /></span>
+        <span className="header__name">SekaRin</span>
         <span className="header__tagline">Sekarang Kelarin</span>
       </div>
 
