@@ -1,5 +1,10 @@
 import { AppError } from '../lib/errors';
-import type { AiGenerationRequest, AiProvider } from './ai-provider';
+import type {
+  AiGenerationRequest,
+  AiGenerationResult,
+  AiProvider,
+  AiTokenUsage,
+} from './ai-provider';
 
 interface GeminiPart {
   text?: string;
@@ -16,6 +21,11 @@ interface GeminiResponse {
   promptFeedback?: {
     blockReason?: string;
   };
+  usageMetadata?: {
+    promptTokenCount?: number;
+    candidatesTokenCount?: number;
+    totalTokenCount?: number;
+  };
 }
 
 const TRANSIENT_STATUS_CODES = new Set([500, 502, 503, 504]);
@@ -26,6 +36,17 @@ function truncate(value: string, maxLength: number): string {
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function parseUsage(metadata?: GeminiResponse['usageMetadata']): AiTokenUsage | undefined {
+  if (!metadata) return undefined;
+  return {
+    ...(typeof metadata.promptTokenCount === 'number' ? { promptTokens: metadata.promptTokenCount } : {}),
+    ...(typeof metadata.candidatesTokenCount === 'number'
+      ? { completionTokens: metadata.candidatesTokenCount }
+      : {}),
+    ...(typeof metadata.totalTokenCount === 'number' ? { totalTokens: metadata.totalTokenCount } : {}),
+  };
 }
 
 export class GeminiAiProvider implements AiProvider {
@@ -42,7 +63,7 @@ export class GeminiAiProvider implements AiProvider {
   private async generateWithModel(
     targetModel: string,
     request: AiGenerationRequest,
-  ): Promise<string> {
+  ): Promise<{ text: string; modelUsed: string; usage?: AiTokenUsage }> {
     const cleanModel = targetModel.replace(/^models\//, '');
     const url = `${this.baseUrl.replace(/\/+$/, '')}/v1beta/models/${encodeURIComponent(cleanModel)}:generateContent`;
     const maxAttempts = 2;
@@ -158,7 +179,11 @@ export class GeminiAiProvider implements AiProvider {
           throw new AppError(502, 'AI_EMPTY_RESPONSE', 'Gemini tidak mengembalikan konten');
         }
 
-        return text;
+        return {
+          text,
+          modelUsed: cleanModel,
+          usage: parseUsage(payload.usageMetadata),
+        };
       } catch (error) {
         if (error instanceof AppError) {
           if (error.code === 'AI_RATE_LIMITED' || error.code === 'AI_BLOCKED') {
@@ -193,16 +218,29 @@ export class GeminiAiProvider implements AiProvider {
     throw lastError ?? new AppError(502, 'AI_UPSTREAM_ERROR', 'Gagal menghubungi Gemini API');
   }
 
-  async generate(request: AiGenerationRequest): Promise<string> {
+  async generateWithMeta(request: AiGenerationRequest): Promise<AiGenerationResult> {
+    const startedAt = Date.now();
+    const rawOrder = request.preferredModel
+      ? [request.preferredModel, this.model, this.fallbackModel]
+      : [this.model, this.fallbackModel];
+
     const models = Array.from(
-      new Set([this.model, this.fallbackModel].filter((m): m is string => Boolean(m && m.trim()))),
+      new Set(rawOrder.filter((m): m is string => Boolean(m && m.trim()))),
     );
 
     let firstError: unknown;
 
     for (let i = 0; i < models.length; i++) {
       try {
-        return await this.generateWithModel(models[i], request);
+        const result = await this.generateWithModel(models[i], request);
+        return {
+          text: result.text,
+          provider: this.name,
+          modelUsed: result.modelUsed,
+          fallbackUsed: i > 0,
+          latencyMs: Date.now() - startedAt,
+          usage: result.usage,
+        };
       } catch (error) {
         if (error instanceof AppError && (error.code === 'AI_RATE_LIMITED' || error.code === 'AI_BLOCKED')) {
           throw error;
@@ -216,5 +254,10 @@ export class GeminiAiProvider implements AiProvider {
     throw firstError instanceof Error
       ? firstError
       : new AppError(502, 'AI_UPSTREAM_ERROR', 'Gagal menghubungi Gemini API');
+  }
+
+  async generate(request: AiGenerationRequest): Promise<string> {
+    const result = await this.generateWithMeta(request);
+    return result.text;
   }
 }

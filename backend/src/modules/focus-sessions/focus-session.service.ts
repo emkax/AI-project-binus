@@ -3,6 +3,7 @@ import { AppError } from '../../lib/errors';
 import { prisma } from '../../lib/prisma';
 import { parseFilterDate } from '../../lib/time';
 import { buildPaginationMeta } from '../../lib/validators/common';
+import { getUserBehaviorProfile } from '../personalization/behavioral-profiler';
 import {
   focusSessionInclude,
   toFocusSessionDto,
@@ -27,7 +28,16 @@ const MOTIVATIONAL_MESSAGES = [
   'Kamu sudah sampai sejauh ini. Selesaikan satu potongan kecil lagi.',
 ];
 
-function pickMotivationalMessage(): string {
+function pickMotivationalMessage(options?: {
+  taskCategory?: string | null;
+  highFrictionCategories?: string[];
+  recommendedMinutes?: number;
+}): string {
+  const category = options?.taskCategory?.trim();
+  if (category && options?.highFrictionCategories?.includes(category)) {
+    const mins = options.recommendedMinutes ?? 5;
+    return `Kategori ${category} memang sering terasa berat—cukup fokus ${mins} menit pertama pada langkah kecil ini, tidak perlu langsung tuntas.`;
+  }
   return MOTIVATIONAL_MESSAGES[Math.floor(Math.random() * MOTIVATIONAL_MESSAGES.length)];
 }
 
@@ -94,6 +104,8 @@ export async function startFocusSession(userId: string, input: CreateFocusSessio
     microStepId = task.microSteps.find((step) => !step.isCompleted)?.id ?? null;
   }
 
+  const behaviorProfile = await getUserBehaviorProfile(userId);
+
   const [session] = await prisma.$transaction([
     prisma.focusSession.create({
       data: {
@@ -101,7 +113,11 @@ export async function startFocusSession(userId: string, input: CreateFocusSessio
         taskId: task.id,
         microStepId,
         durationMinutes: input.durationMinutes,
-        motivationalMessage: pickMotivationalMessage(),
+        motivationalMessage: pickMotivationalMessage({
+          taskCategory: task.category,
+          highFrictionCategories: behaviorProfile.highFrictionCategories,
+          recommendedMinutes: behaviorProfile.recommendedStepMinutes,
+        }),
       },
       include: focusSessionInclude,
     }),
